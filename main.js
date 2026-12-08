@@ -1,14 +1,29 @@
 // NOTE: Follow the security guide while implementing plugin app https://www.electronjs.org/docs/tutorial/security
 const {app, BrowserWindow, ipcMain, shell, Menu} = require('electron')
 const path = require('path');
+const fs = require('fs');
 
-const PLUGIN_ID = 'com.John.batch_rename_tracks'
+// Must match the <Id> in manifest.xml.
+const PLUGIN_ID = 'com.johnyang.batch_rename_tracks'
 
-if (process.platform === "darwin") {
-    WorkflowIntegration = require(path.join(__dirname, "WorkflowIntegration_Mac.node"));
-} else {
-    WorkflowIntegration = require(path.join(__dirname, 'WorkflowIntegration_Win.node'));
+// Load the platform-specific Resolve native module. On macOS, install.sh copies
+// the universal (Intel + Apple Silicon) binary that ships with DaVinci Resolve.
+function loadWorkflowIntegration() {
+    const candidates = process.platform === 'darwin'
+        ? ['WorkflowIntegration_Mac.node', 'WorkflowIntegration.node']
+        : ['WorkflowIntegration_Win.node', 'WorkflowIntegration.node'];
+
+    for (const name of candidates) {
+        const modulePath = path.join(__dirname, name);
+        if (fs.existsSync(modulePath)) {
+            return require(modulePath);
+        }
+    }
+
+    throw new Error(`WorkflowIntegration module not found. Expected one of: ${candidates.join(', ')}`);
 }
+
+const WorkflowIntegration = loadWorkflowIntegration();
 
 // Cached objects
 let resolveObj = null;
@@ -35,9 +50,11 @@ async function initResolveInterface() {
 
 // Cleanup Resolve interface.
 function cleanup() {
+    // Don't throw here: this runs while the window is closing, and an exception
+    // would stop app.quit() and leave the plugin process hanging.
     const isSuccess = WorkflowIntegration.CleanUp();
     if (!isSuccess) {
-        throw new Error('Error: Failed to cleanup Resolve interface!');
+        console.error('Error: Failed to cleanup Resolve interface!');
     }
 
     resolveObj = null;
@@ -163,17 +180,77 @@ async function setTrackName(event, trackType, index, name) {
     return null;
 }
 
+// Gets the tracks that hold the clips currently selected on the timeline,
+// as [{ type, index }] sorted video > audio > subtitle, then by index.
+async function getSelectedTracks() {
+    const timeline = await getCurrentTimeline();
+    if (!timeline) {
+        return [];
+    }
+
+    if (typeof timeline.GetSelectedClips !== 'function') {
+        throw new Error('Renaming by selection needs DaVinci Resolve 21.0.4 or later.');
+    }
+
+    let items = await timeline.GetSelectedClips();
+    if (!items) {
+        return [];
+    }
+    if (!Array.isArray(items)) {
+        items = Object.values(items);
+    }
+
+    const tracks = new Map();
+    for (const item of items) {
+        const typeAndIndex = await item.GetTrackTypeAndIndex();
+        if (!typeAndIndex) continue;
+
+        const [type, index] = Array.isArray(typeAndIndex) ? typeAndIndex : Object.values(typeAndIndex);
+        if (!type || !index) continue;
+
+        tracks.set(`${type}:${index}`, { type: String(type), index: Number(index) });
+    }
+
+    const typeOrder = { video: 0, audio: 1, subtitle: 2 };
+    return [...tracks.values()].sort((a, b) =>
+        (typeOrder[a.type] ?? 3) - (typeOrder[b.type] ?? 3) || a.index - b.index);
+}
+
+// Gets every track of the given type on the current timeline as [{ index, name }].
+async function getTrackNames(event, trackType) {
+    if (typeof trackType !== 'string' || !trackType) {
+        throw new Error('Track Type must be a string!');
+    }
+
+    const timeline = await getCurrentTimeline();
+    if (!timeline) {
+        return [];
+    }
+
+    const count = await timeline.GetTrackCount(trackType);
+    const tracks = [];
+    for (let index = 1; index <= count; index++) {
+        tracks.push({ index, name: await timeline.GetTrackName(trackType, index) });
+    }
+    return tracks;
+}
+
 // Register resolve event handler functions.
 function registerResolveEventHandlers() {
     // Resolve
     ipcMain.handle('resolve:trackCount', getTrackCount);
     ipcMain.handle('resolve:setTrackName', setTrackName);
+    ipcMain.handle('resolve:selectedTracks', getSelectedTracks);
+    ipcMain.handle('resolve:trackNames', getTrackNames);
 }
 
 const createWindow = () => {
     const win = new BrowserWindow ({
-        height: 400,
-        width: 600,
+        height: 760,
+        width: 680,
+        minHeight: 480,
+        minWidth: 480,
+        resizable: true,
         useContentSize: true,
         show: false,
         icon: path.join(__dirname, 'img/logo.png'),

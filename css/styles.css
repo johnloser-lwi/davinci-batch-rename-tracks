@@ -12,13 +12,16 @@
   transition: all 0.1s ease-in;
 }
 
+html, body {
+  height: 100%;
+}
+
 body {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   align-items: center;
-  height: 100vh;
-  gap: 2rem;
+  overflow-y: auto;
   font-family: Roboto, Arial, Helvetica, sans-serif;
   color: white;
   background-color: var(--bg-color);
@@ -27,8 +30,11 @@ body {
 form {
   display: flex;
   flex-direction: column;
+  justify-content: safe center;
+  box-sizing: border-box;
   width: 100%;
-  max-width: 500px;
+  max-width: 640px;
+  height: 100%;
   gap: 0.5rem;
   padding: 1rem;
   border-radius: 1rem;
@@ -64,7 +70,7 @@ form .field:has(#increment-number) {
   height: 2rem;
 }
 
-input[type="checkbox"] {
+#increment-number {
   height: 2rem;
   width: 2rem;
   position: absolute;
@@ -93,7 +99,7 @@ input[type="checkbox"]:checked + .checkmark {
 }
 
 .hide, .field.hide {
-  display: none;
+  display: none !important;
 }
 
 .warning {
@@ -121,4 +127,93 @@ button:hover {
 button:disabled {
   background-color: var(--disable-color);
   color: var(--fg-color);
+}
+.hint {
+  color: #9a9aa2;
+  font-size: 0.8em;
+}
+
+.status {
+  min-height: 1.2em;
+  font-size: 0.8em;
+  text-align: center;
+}
+
+.status.error {
+  color: var(--accent-color);
+}
+
+/* The picker takes all spare height, so a taller window shows more tracks. */
+.track-picker {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 9rem;
+  gap: 0.4rem;
+}
+
+.track-picker-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.track-picker-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+button.link-btn {
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8em;
+}
+
+.track-list {
+  list-style: none;
+  flex: 1 1 0;
+  min-height: 6rem;
+  overflow-y: auto;
+  background-color: var(--fg-color);
+  border-radius: 1rem;
+  padding: 0.4rem;
+}
+
+.track-list:empty::before {
+  content: "No tracks";
+  display: block;
+  padding: 0.4rem;
+  color: #9a9aa2;
+  font-size: 0.8em;
+}
+
+.track-list label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.track-list label:hover {
+  background-color: var(--bg-color);
+}
+
+.track-list input[type="checkbox"] {
+  accent-color: var(--accent-color);
+  width: 1rem;
+  height: 1rem;
+}
+
+.track-list label span:last-child {
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.track-list .track-id {
+  width: 2.5rem;
+  color: #9a9aa2;
+  font-variant-numeric: tabular-nums;
 }

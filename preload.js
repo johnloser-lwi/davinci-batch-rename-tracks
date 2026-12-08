@@ -6,6 +6,8 @@ const API = {
   // Resolve
   trackCount: (trackType) => ipcRenderer.invoke('resolve:trackCount', (trackType)), // Function Found in Main. Can be used in app.js
   setTrackName: (trackType, index, name) => ipcRenderer.invoke('resolve:setTrackName', trackType, index, name),
+  selectedTracks: () => ipcRenderer.invoke('resolve:selectedTracks'),
+  trackNames: (trackType) => ipcRenderer.invoke('resolve:trackNames', trackType),
 }
 
 contextBridge.exposeInMainWorld('appAPI', API);
